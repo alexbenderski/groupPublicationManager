@@ -87,7 +87,8 @@ export default function GroupRow({ group, isGlobalBlocked, onPublishClick }) {
       update = { cooldownHours: isNaN(parsed) ? 24 : parsed }
     }
     if (field === 'members') {
-      update = { members: value === '' ? null : value }
+      const parsed = parseFloat(value)
+      update = { members: value === '' || isNaN(parsed) ? null : parsed }
     }
     await updateGroup(group.id, update)
     cancelEdit(field)
@@ -197,7 +198,9 @@ export default function GroupRow({ group, isGlobalBlocked, onPublishClick }) {
       <td className="py-3 px-4 w-28">
         {editing['members'] !== undefined ? (
           <Input
-            type="text"
+            type="number"
+            step="any"
+            min="0"
             value={editing['members']}
             className="h-8 w-24 text-sm"
             autoFocus
@@ -208,11 +211,11 @@ export default function GroupRow({ group, isGlobalBlocked, onPublishClick }) {
         ) : (
           <span
             className={`cursor-pointer rounded px-1 py-0.5 text-sm hover:bg-slate-100 transition-colors ${
-              group.members ? 'text-slate-700' : 'text-slate-400 italic'
+              group.members != null ? 'text-slate-700' : 'text-slate-400 italic'
             }`}
-            onClick={() => startEdit('members', group.members ?? '')}
+            onClick={() => startEdit('members', group.members != null ? String(group.members) : '')}
           >
-            {group.members || '—'}
+            {group.members != null ? Number(group.members).toLocaleString() : '—'}
           </span>
         )}
       </td>

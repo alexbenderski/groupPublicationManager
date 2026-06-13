@@ -43,7 +43,7 @@ export async function addGroup(data) {
     link: data.link ?? '',
     myPostLink: data.myPostLink ?? '',
     cooldownHours: data.cooldownHours ?? 24,
-    members: data.members ?? '',
+    members: data.members ?? null,
     lastPostedAt: null,
     lastUsedVariantId: null,
     lastPublishType: null,

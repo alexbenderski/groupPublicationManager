@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Plus, RefreshCw, Users, Layers, Search, X } from 'lucide-react'
+import { Plus, RefreshCw, Users, Layers, Search, ChevronUp, ChevronDown, ChevronsUpDown } from 'lucide-react'
 import { differenceInSeconds } from 'date-fns'
 
 import GlobalCooldownBanner from '@/components/GlobalCooldownBanner'
@@ -25,7 +25,7 @@ export default function App() {
   const [selectedGroup, setSelectedGroup] = useState(null)
   const [modalOpen, setModalOpen]         = useState(false)
   const [forceMode, setForceMode]         = useState(false)
-  const [membersFilter, setMembersFilter] = useState('')
+  const [membersSort, setMembersSort]     = useState(null)  // null | 'asc' | 'desc'
   const [langFilter, setLangFilter]       = useState('all') // 'all' | 'hebrew' | 'russian'
 
   useEffect(() => {
@@ -80,12 +80,14 @@ export default function App() {
 
   const filteredGroups = groups
     .filter((g) => {
-      if (!membersFilter.trim()) return true
-      return (g.members ?? '').toLowerCase().includes(membersFilter.trim().toLowerCase())
-    })
-    .filter((g) => {
       if (langFilter === 'all') return true
       return detectLanguage(g.name) === langFilter
+    })
+    .sort((a, b) => {
+      if (!membersSort) return 0
+      const aVal = parseFloat(a.members) || 0
+      const bVal = parseFloat(b.members) || 0
+      return membersSort === 'asc' ? aVal - bVal : bVal - aVal
     })
 
   const readyCount = groups.filter((g) => {
@@ -174,26 +176,6 @@ export default function App() {
         <Card className="border-slate-200 overflow-hidden">
           {/* Filter bar */}
           <div className="flex flex-wrap items-center gap-3 border-b border-slate-100 bg-slate-50/60 px-4 py-3">
-            {/* Members filter */}
-            <div className="relative flex-1 min-w-36 max-w-56">
-              <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                placeholder="Участники…"
-                value={membersFilter}
-                onChange={(e) => setMembersFilter(e.target.value)}
-                className="h-8 w-full rounded-md border border-slate-200 bg-white pl-8 pr-7 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400"
-              />
-              {membersFilter && (
-                <button
-                  onClick={() => setMembersFilter('')}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-
             {/* Language filter */}
             <div className="flex items-center gap-1 rounded-md border border-slate-200 bg-white p-0.5">
               {[
@@ -216,7 +198,7 @@ export default function App() {
             </div>
 
             {/* Active filter count */}
-            {(membersFilter || langFilter !== 'all') && (
+            {langFilter !== 'all' && (
               <span className="text-xs text-slate-400">
                 {filteredGroups.length} из {groups.length}
               </span>
@@ -258,7 +240,17 @@ export default function App() {
                     <th className="py-2.5 pl-2 pr-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Группа</th>
                     <th className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Ссылка на группу</th>
                     <th className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Мой пост</th>
-                    <th className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Участники</th>
+                    <th
+                      className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-slate-500 cursor-pointer select-none hover:text-slate-700 w-28"
+                      onClick={() => setMembersSort(s => s === 'asc' ? 'desc' : s === 'desc' ? null : 'asc')}
+                    >
+                      <span className="flex items-center gap-1">
+                        Участники
+                        {membersSort === 'asc'  && <ChevronUp   className="h-3.5 w-3.5" />}
+                        {membersSort === 'desc' && <ChevronDown  className="h-3.5 w-3.5" />}
+                        {!membersSort           && <ChevronsUpDown className="h-3.5 w-3.5 opacity-40" />}
+                      </span>
+                    </th>
                     <th className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Кулдаун</th>
                     <th className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Таймер</th>
                     <th className="py-2.5 px-4 text-xs font-semibold uppercase tracking-wide text-slate-500">Тип публикации</th>
