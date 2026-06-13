@@ -4,7 +4,6 @@ import {
   collection,
   doc,
   getDocs,
-  getDoc,
   addDoc,
   updateDoc,
   deleteDoc,
@@ -15,13 +14,13 @@ import {
 } from 'firebase/firestore'
 
 const firebaseConfig = {
-  apiKey: "AIzaSyADFqKVfp0eNGd8ptoFjoo7RJRFDQeHao0",
-  authDomain: "supplysupport-233fe.firebaseapp.com",
-  databaseURL: "https://supplysupport-233fe-default-rtdb.firebaseio.com",
-  projectId: "supplysupport-233fe",
-  storageBucket: "supplysupport-233fe.firebasestorage.app",
-  messagingSenderId: "583216125971",
-  appId: "1:583216125971:web:605bd529686bf2aff387e6",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  databaseURL: import.meta.env.VITE_FIREBASE_DATABASE_URL,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
 }
 
 const app = initializeApp(firebaseConfig)
@@ -47,6 +46,7 @@ export async function addGroup(data) {
     members: data.members ?? '',
     lastPostedAt: null,
     lastUsedVariantId: null,
+    lastPublishType: null,
   })
 }
 
@@ -60,19 +60,65 @@ export async function deleteGroup(id) {
 
 /**
  * Called when user copies a text variant and "publishes" to a group.
- * Updates: lastPostedAt, lastUsedVariantId for the group, and globalLastPostedAt.
+ * publishType: 'workers' | 'clients'
  */
-export async function recordPublish(groupId, variantId) {
+export async function recordPublish(groupId, variantId, publishType) {
   const now = Timestamp.now()
   await updateDoc(doc(db, 'groups', groupId), {
     lastPostedAt: now,
     lastUsedVariantId: variantId,
+    lastPublishType: publishType ?? null,
   })
   await setDoc(
     doc(db, 'settings', 'global'),
     { globalLastPostedAt: now },
     { merge: true }
   )
+}
+
+// ──────────────────────────────────────────────
+// Variants CRUD
+// ──────────────────────────────────────────────
+
+export function subscribeToVariants(callback) {
+  return onSnapshot(collection(db, 'variants'), (snapshot) => {
+    const variants = snapshot.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    callback(variants)
+  })
+}
+
+export async function addVariant(data) {
+  return addDoc(collection(db, 'variants'), {
+    label: data.label ?? 'Новый вариант',
+    text: data.text ?? '',
+    type: data.type ?? 'workers',
+    order: data.order ?? Date.now(),
+    createdAt: Timestamp.now(),
+  })
+}
+
+export async function updateVariant(id, data) {
+  return updateDoc(doc(db, 'variants', id), data)
+}
+
+export async function deleteVariant(id) {
+  return deleteDoc(doc(db, 'variants', id))
+}
+
+export async function seedVariantsIfEmpty(seeds) {
+  const snapshot = await getDocs(collection(db, 'variants'))
+  if (!snapshot.empty) return
+  for (let i = 0; i < seeds.length; i++) {
+    await addDoc(collection(db, 'variants'), {
+      label: seeds[i].label,
+      text: seeds[i].text,
+      type: seeds[i].type,
+      order: i,
+      createdAt: Timestamp.now(),
+    })
+  }
 }
 
 // ──────────────────────────────────────────────

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { differenceInSeconds, formatDistanceToNow } from 'date-fns'
 import { ru } from 'date-fns/locale'
-import { ExternalLink, Trash2, Clock, CheckCircle2, AlertCircle } from 'lucide-react'
+import { ExternalLink, Trash2, Clock, CheckCircle2, AlertCircle, Zap } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -59,7 +59,6 @@ export default function GroupRow({ group, isGlobalBlocked, onPublishClick }) {
   const [now, setNow] = useState(() => new Date())
   const [editing, setEditing] = useState({})
 
-  // Tick every second for live countdown
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000)
     return () => clearInterval(id)
@@ -76,7 +75,6 @@ export default function GroupRow({ group, isGlobalBlocked, onPublishClick }) {
   const secondsRemaining = Math.max(0, cooldownSeconds - secondsElapsed)
   const isGroupBlocked = secondsRemaining > 0 && lastPostedAt !== null
 
-  // Field editing helpers
   const startEdit = (field, value) => setEditing((e) => ({ ...e, [field]: value }))
   const cancelEdit = (field) => setEditing((e) => { const n = { ...e }; delete n[field]; return n })
 
@@ -100,7 +98,14 @@ export default function GroupRow({ group, isGlobalBlocked, onPublishClick }) {
     if (e.key === 'Escape') cancelEdit(field)
   }
 
+  const handleForcePublish = () => {
+    onPublishClick(group, true)
+  }
+
   const canPublish = !isGroupBlocked && !isGlobalBlocked
+
+  // Publication type indicator — shows which type was used during the active cooldown
+  const activeType = isGroupBlocked ? (group.lastPublishType ?? null) : null
 
   return (
     <tr className="group/row border-b border-slate-100 hover:bg-slate-50/70 transition-colors">
@@ -213,7 +218,7 @@ export default function GroupRow({ group, isGlobalBlocked, onPublishClick }) {
       </td>
 
       {/* Cooldown setting */}
-      <td className="py-3 px-4 w-36">
+      <td className="py-3 px-4 w-28">
         {editing['cooldownHours'] !== undefined ? (
           <div className="flex items-center gap-1">
             <Input
@@ -240,7 +245,7 @@ export default function GroupRow({ group, isGlobalBlocked, onPublishClick }) {
       </td>
 
       {/* Timer / countdown */}
-      <td className="py-3 px-4 w-40">
+      <td className="py-3 px-4 w-36">
         {isGroupBlocked ? (
           <div className="flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 shrink-0 text-red-400" />
@@ -249,13 +254,9 @@ export default function GroupRow({ group, isGlobalBlocked, onPublishClick }) {
             </span>
           </div>
         ) : lastPostedAt ? (
-          <Badge variant="success" className="text-xs">
-            Готово
-          </Badge>
+          <Badge variant="success" className="text-xs">Готово</Badge>
         ) : (
-          <Badge variant="secondary" className="text-xs">
-            Не публиковалось
-          </Badge>
+          <Badge variant="secondary" className="text-xs">Не публиковалось</Badge>
         )}
         {lastPostedAt && (
           <p className="mt-0.5 text-xs text-slate-400">
@@ -264,30 +265,65 @@ export default function GroupRow({ group, isGlobalBlocked, onPublishClick }) {
         )}
       </td>
 
-      {/* Publish button */}
-      <td className="py-3 px-4 w-36">
-        <Button
-          size="sm"
-          variant={canPublish ? 'default' : 'outline'}
-          disabled={isGlobalBlocked || isGroupBlocked}
-          onClick={() => onPublishClick(group)}
-          className="w-full"
-          title={
-            isGlobalBlocked
-              ? 'Глобальный кулдаун активен'
-              : isGroupBlocked
-              ? `Подождите ${formatCooldownRemaining(secondsRemaining)}`
-              : 'Опубликовать'
-          }
-        >
-          {isGlobalBlocked ? (
-            <><Clock className="h-3.5 w-3.5" /> Глоб. стоп</>
-          ) : isGroupBlocked ? (
-            <><Clock className="h-3.5 w-3.5" /> Ждать</>
-          ) : (
-            'Опубликовать'
-          )}
-        </Button>
+      {/* Publication type indicator */}
+      <td className="py-3 px-4 w-32">
+        <div className="flex flex-col gap-1">
+          <span
+            className={`rounded px-1.5 py-0.5 text-xs font-medium transition-colors ${
+              activeType === 'workers'
+                ? 'bg-indigo-100 text-indigo-700'
+                : 'bg-slate-100 text-slate-400'
+            }`}
+          >
+            Сотрудники
+          </span>
+          <span
+            className={`rounded px-1.5 py-0.5 text-xs font-medium transition-colors ${
+              activeType === 'clients'
+                ? 'bg-teal-100 text-teal-700'
+                : 'bg-slate-100 text-slate-400'
+            }`}
+          >
+            Клиенты
+          </span>
+        </div>
+      </td>
+
+      {/* Publish + Force buttons */}
+      <td className="py-3 px-4 w-44">
+        <div className="flex items-center gap-1">
+          <Button
+            size="sm"
+            variant={canPublish ? 'default' : 'outline'}
+            disabled={isGlobalBlocked || isGroupBlocked}
+            onClick={() => onPublishClick(group)}
+            className="flex-1"
+            title={
+              isGlobalBlocked
+                ? 'Глобальный кулдаун активен'
+                : isGroupBlocked
+                ? `Подождите ${formatCooldownRemaining(secondsRemaining)}`
+                : 'Опубликовать'
+            }
+          >
+            {isGlobalBlocked ? (
+              <><Clock className="h-3.5 w-3.5" /> Стоп</>
+            ) : isGroupBlocked ? (
+              <><Clock className="h-3.5 w-3.5" /> Ждать</>
+            ) : (
+              'Опубликовать'
+            )}
+          </Button>
+          <Button
+            size="icon"
+            variant="ghost"
+            onClick={handleForcePublish}
+            title="Форс: открыть ссылку группы (без кулдауна)"
+            className="shrink-0 text-amber-500 hover:text-amber-600 hover:bg-amber-50"
+          >
+            <Zap className="h-4 w-4" />
+          </Button>
+        </div>
       </td>
 
       {/* Delete */}
